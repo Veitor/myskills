@@ -86,6 +86,75 @@ type DBConfig struct {
 }
 ```
 
-## 依赖注入
+## 统一入口与子命令
 
-推荐使用 [Wire](https://github.com/google/wire)
+### 原则
+
+应用的不同功能入口必须使用**统一入口文件**，采用 [Cobra](https://github.com/spf13/cobra) 命令行框架，每个功能入口作为一个子命令运行。最终构建出**单一制品**，而非为每个功能入口分别构建。
+
+### 示例结构
+
+```
+cmd/
+└── myapp/
+    └── main.go          # 统一入口，初始化 Cobra root 命令
+```
+
+```go
+// cmd/myapp/main.go
+package main
+
+import (
+    "myapp/internal/cmd"
+)
+
+func main() {
+    cmd.Execute()
+}
+
+// internal/cmd/root.go
+package cmd
+
+import (
+    "github.com/spf13/cobra"
+)
+
+var rootCmd = &cobra.Command{
+    Use:   "myapp",
+    Short: "My application",
+}
+
+func Execute() error {
+    return rootCmd.Execute()
+}
+
+func init() {
+    rootCmd.AddCommand(rpcCmd)
+    rootCmd.AddCommand(httpCmd)
+    rootCmd.AddCommand(migrateCmd)
+    rootCmd.AddCommand(consumerCmd)
+}
+```
+
+### 常见子命令示例
+
+| 子命令 | 用途 |
+|--------|------|
+| `rpc` | 启动 gRPC 服务 |
+| `http` | 启动 HTTP 服务 |
+| `migrate` | 执行数据库迁移 |
+| `consumer` | 启动消息消费者 |
+| `cron` | 启动定时任务 |
+
+### 构建与运行
+
+```bash
+# 构建（单一制品）
+go build -o myapp ./cmd/myapp
+
+# 运行不同功能
+./myapp rpc
+./myapp http
+./myapp migrate
+./myapp consumer
+```
